@@ -47,7 +47,7 @@ To_do_list/
 ├─ scripts/e2e.mjs               ชุดทดสอบ E2E ยิงระบบจริง (npm run test:e2e)
 ├─ src/
 │  ├─ app/
-│  │  ├─ layout.tsx, page.tsx, globals.css
+│  │  ├─ layout.tsx, page.tsx, globals.css, icon.svg   (ไอคอนเว็บ — Next ใส่ <link rel=icon> ให้เอง)
 │  │  └─ api/
 │  │     ├─ todos/route.ts       GET (list), POST (create)
 │  │     ├─ todos/[id]/route.ts  GET, PATCH, DELETE
@@ -183,6 +183,53 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 
 > **เปลี่ยน `.env.production` บน Ubuntu:** รัน `bash deploy/deploy.sh` (ลบ + สตาร์ต pm2 ใหม่เพื่อรับ env ใหม่) — `pm2 reload --update-env` ไม่ทับ env เดิม ห้ามพึ่ง
 
+### 7.5 ทดสอบด้วยมือ (manual)
+
+ทางลัด: `npm run test:e2e` (อัตโนมัติ 68 ข้อ) — ส่วนนี้คือรายการให้คนเช็กเอง
+
+**1) หน้าเว็บ** เปิด `http://192.168.100.88` (Ubuntu/nginx) และ `http://192.168.100.98:8080` (Windows/IIS) ทำเหมือนกันทั้งสองที่:
+
+| ทำ | ควรเห็น |
+|---|---|
+| ยังไม่พิมพ์อะไร | ปุ่ม "เพิ่มรายการ" กดไม่ได้ |
+| พิมพ์ชื่อ + รายละเอียด (ลองภาษาไทย) → เพิ่ม | รายการขึ้นบนสุด ฟอร์มถูกล้าง |
+| ติ๊ก checkbox | ชื่อถูกขีดฆ่า ตัวนับ "เสร็จแล้ว x / y" เปลี่ยน |
+| แก้ไข → แก้ชื่อ → ยกเลิก | ชื่อเดิมกลับมา |
+| แก้ไข → ลบชื่อให้ว่าง | ปุ่ม "บันทึก" กดไม่ได้ |
+| แก้ไข → แก้ชื่อ → บันทึก | ชื่อใหม่แสดง |
+| F5 | ข้อมูลยังอยู่ |
+| ลบ | มี confirm ถามก่อน แล้วรายการหาย |
+
+- สร้างรายการที่หน้า `:8080` แล้วเปิดหน้า `192.168.100.88` ต้องเห็นรายการเดียวกัน (ใช้ DB เดียวกัน = Windows เรียก Ubuntu ข้ามเครื่องได้จริง)
+
+**2) API** (PowerShell บน Windows; ภาษาไทยผ่านคอนโซลอาจเพี้ยน ให้ทดสอบภาษาไทยที่หน้าเว็บ)
+
+```powershell
+$B = "http://192.168.100.88"
+Invoke-RestMethod "$B/api/health"                          # status ok, db up
+$t = Invoke-RestMethod "$B/api/todos" -Method Post -ContentType "application/json" -Body '{"title":"test manual"}'
+Invoke-RestMethod "$B/api/todos/$($t.id)" -Method Patch -ContentType "application/json" -Body '{"completed":true}'
+Invoke-RestMethod "$B/api/todos/$($t.id)" -Method Delete   # ไม่มีผลลัพธ์ = 204
+Invoke-RestMethod "$B/api/todos" -Method Post -ContentType "application/json" -Body '{"title":""}'   # ต้อง error 400
+```
+
+**3) CORS** เปิด `:8080` กด F12 → Network ต้องเห็นคำขอ `todos` ไป `192.168.100.88` สถานะ 200 และ Console ไม่มี error สีแดงเรื่อง CORS (ไม่ควรมี favicon 404 แล้ว)
+
+**4) หลังรีบูต**
+- Ubuntu (`sudo reboot`): รอ 1-2 นาที `http://192.168.100.88` ต้องขึ้นเอง
+- Windows: `:8080` ขึ้นเองใน ~1-2 นาที แต่ **VM ต้องเปิดเอง** (ยังไม่ได้ตั้ง autostart)
+
+**5) บน Ubuntu (SSH)**
+
+```bash
+pm2 status                                   # todo-list = online
+sudo systemctl status nginx                  # active (running)
+sudo ss -tlnp | grep -E ':80|:3000|:5432'    # 3000 และ 5432 ต้องเป็น 127.0.0.1
+sudo -u postgres psql todo_db -c "SELECT id,title,completed FROM todos;"
+```
+
+- ทดสอบ DB ล่ม: `sudo systemctl stop postgresql` → `/api/health` ต้องได้ 503 แล้ว `sudo systemctl start postgresql`
+
 ## 8. Convention สำหรับ Claude
 
 - ใช้ TypeScript strict, alias `@/*` → `src/*`
@@ -208,7 +255,7 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 - [x] ทดสอบ UI ในเบราว์เซอร์ (http://192.168.100.88 เปิดได้)
 - [x] IIS บน Windows: site `TodoList` พอร์ต 8080 ใช้งานได้ (`http://192.168.100.98:8080`) + task `TodoList-Next` รัน Next.js ตอนเปิดเครื่อง (2026-12-18)
 - [x] ทดสอบครบ (2026-12-18): `npm run test:e2e` 68/68, UI คลิกจริงด้วย Edge (เพิ่ม/ติ๊ก/แก้/ยกเลิก/ลบ/รีเฟรช) ผ่านทั้ง `:8080` และ Ubuntu, DB ล่ม → health 503 / API 500 ข้อความทั่วไป
-- [ ] ไม่มีไอคอนเว็บ (`/favicon.ico` = 404 ทำให้เกิด console error เล็กน้อย) — เพิ่ม `src/app/icon.svg` แล้ว deploy ได้
+- [x] ไอคอนเว็บ `src/app/icon.svg` (แก้ `/favicon.ico` 404 ใน console) — ต้อง deploy ทั้ง Ubuntu และ build ใหม่บน Windows
 - [ ] VM Ubuntu ไม่เริ่มเองเมื่อ Windows รีบูต (ต้องเปิดเอง หรือทำ Scheduled Task `VBoxManage startvm ... --type headless`)
 - [ ] API ไม่มีระบบล็อกอิน (ใครในเครือข่ายก็ CRUD ได้) — พอสำหรับ lab ภายใน
 - [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx

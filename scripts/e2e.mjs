@@ -203,6 +203,9 @@ for (const o of ["http://evil.example", "http://192.168.100.98:9999", "null", "h
     const st = await fetch(WIN + chunks[0]);
     check("H frontend", "static asset ผ่าน IIS proxy ได้ 200", st.status === 200);
   }
+  check("H frontend", "HTML มี <link rel=\"icon\"> (ไม่เกิด favicon 404 ในเบราว์เซอร์)", /<link[^>]+rel="icon"/.test(uh));
+  const ic = await fetch(U + "/icon.svg");
+  check("H frontend", "/icon.svg = 200 (image/svg+xml)", ic.status === 200 && (ic.headers.get("content-type") ?? "").includes("svg"), `status=${ic.status}`);
   const nf = await fetch(U + "/no-such-page");
   check("H frontend", "หน้าที่ไม่มี = 404", nf.status === 404);
 }
