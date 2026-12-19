@@ -201,6 +201,7 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 | ลบ | มี confirm ถามก่อน แล้วรายการหาย |
 
 - สร้างรายการที่หน้า `:8080` แล้วเปิดหน้า `192.168.100.88` ต้องเห็นรายการเดียวกัน (ใช้ DB เดียวกัน = Windows เรียก Ubuntu ข้ามเครื่องได้จริง)
+- อัปเดตอัตโนมัติ: เปิด 2 เบราว์เซอร์ เพิ่ม/ติ๊ก/ลบในอันหนึ่ง อีกอันต้องเปลี่ยนเองภายใน ~5 วินาที (polling ทุก 5 วิ เฉพาะแท็บที่มองเห็น + ดึงทันทีเมื่อกลับมาที่แท็บ) โดยไม่ต้องกด F5
 
 **2) API** (PowerShell บน Windows; ภาษาไทยผ่านคอนโซลอาจเพี้ยน ให้ทดสอบภาษาไทยที่หน้าเว็บ)
 
@@ -256,6 +257,7 @@ sudo -u postgres psql todo_db -c "SELECT id,title,completed FROM todos;"
 - [x] IIS บน Windows: site `TodoList` พอร์ต 8080 ใช้งานได้ (`http://192.168.100.98:8080`) + task `TodoList-Next` รัน Next.js ตอนเปิดเครื่อง (2026-12-18)
 - [x] ทดสอบครบ (2026-12-18): `npm run test:e2e` 68/68, UI คลิกจริงด้วย Edge (เพิ่ม/ติ๊ก/แก้/ยกเลิก/ลบ/รีเฟรช) ผ่านทั้ง `:8080` และ Ubuntu, DB ล่ม → health 503 / API 500 ข้อความทั่วไป
 - [x] ไอคอนเว็บ `src/app/icon.svg` (แก้ `/favicon.ico` 404 ใน console) — ต้อง deploy ทั้ง Ubuntu และ build ใหม่บน Windows
+- [x] อัปเดตรายการอัตโนมัติระหว่างหลายเบราว์เซอร์ (polling 5 วิ + focus) ใน `TodoApp.tsx` — ต้อง deploy ทั้ง Ubuntu และ build ใหม่บน Windows
 - [ ] VM Ubuntu ไม่เริ่มเองเมื่อ Windows รีบูต (ต้องเปิดเอง หรือทำ Scheduled Task `VBoxManage startvm ... --type headless`)
 - [ ] API ไม่มีระบบล็อกอิน (ใครในเครือข่ายก็ CRUD ได้) — พอสำหรับ lab ภายใน
 - [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx

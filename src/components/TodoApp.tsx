@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { TITLE_MAX } from "@/lib/validation";
 import type { Todo } from "@/types/todo";
@@ -37,7 +37,41 @@ export default function TodoApp() {
     void load();
   }, [load]);
 
+  // อัปเดตอัตโนมัติ: ดึงทุก 5 วินาที (เฉพาะตอนแท็บมองเห็น) + ดึงทันทีเมื่อกลับมาที่แท็บ
+  const mutations = useRef(0); // นับการแก้ข้อมูลของเราเอง ใช้ทิ้งผลดึงที่เก่ากว่า
+  const inFlight = useRef(false);
+
+  const refresh = useCallback(async () => {
+    if (inFlight.current || document.visibilityState !== "visible") return;
+    inFlight.current = true;
+    const before = mutations.current;
+    try {
+      const fresh = await api.list();
+      if (mutations.current === before) {
+        setTodos(fresh);
+        setError(null);
+      }
+    } catch {
+      // เงียบไว้: รอบถัดไปลองใหม่ ไม่ทับข้อความ error ของผู้ใช้
+    } finally {
+      inFlight.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => void refresh(), 5000);
+    const onVisible = () => void refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [refresh]);
+
   async function run(action: () => Promise<void>) {
+    mutations.current += 1;
     setBusy(true);
     try {
       await action();
@@ -45,6 +79,7 @@ export default function TodoApp() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "เกิดข้อผิดพลาด");
     } finally {
+      mutations.current += 1;
       setBusy(false);
     }
   }
